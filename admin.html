@@ -42,7 +42,6 @@
       <form id="form-cash" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
         <select id="nama-cash" required style="padding: 10px; border-radius: 6px; border: 1px solid #cbd5e1; flex: 1; min-width: 200px; font-family: inherit;">
           <option value="">-- Pilih Nama Mahasiswa --</option>
-          <!-- Opsi nama akan di-generate via JavaScript -->
         </select>
         
         <input type="number" id="nominal-cash" placeholder="Nominal (Cth: 50000)" required style="padding: 10px; border-radius: 6px; border: 1px solid #cbd5e1; flex: 1; min-width: 150px; font-family: inherit;">
@@ -59,7 +58,7 @@
         <thead>
           <tr>
             <th>No</th>
-            <th>Tanggal</th> <!-- KOLOM TANGGAL -->
+            <th>Tanggal</th>
             <th>Nama</th>
             <th>Email</th>
             <th>Terkumpul</th>
@@ -119,7 +118,7 @@
       "Najwa Azzahra", "Shofi Nurjanah", "Kayla Shita Sabila", "Artika", 
       "Fauziyyah Nurzahra", "Hana Zada Videla", "Kaafi Alfath Syahri", "Echa Junika Alawiyah"
     ];
-    const TARGET_PER_ANAK = 200000; // Sesuai target barumu
+    const TARGET_PER_ANAK = 200000;
 
     // GENERATE DROPDOWN CASH
     daftarAbsenKelas.forEach(nama => {
@@ -128,6 +127,16 @@
       option.text = nama;
       selectNamaCash.appendChild(option);
     });
+
+    // Helper request yang lebih stabil di browser HP (x-www-form-urlencoded)
+    function postToServer(params) {
+      const body = new URLSearchParams(params);
+      return fetch(dXNlcg, {
+        method: 'POST',
+        body: body,
+        redirect: 'follow'
+      }).then(res => res.json());
+    }
 
     function showToast(pesan) {
       let existingToast = document.getElementById('custom-toast');
@@ -175,20 +184,18 @@
 
     loginForm.addEventListener('submit', e => {
       e.preventDefault();
-      const user = document.getElementById('username').value;
+      const user = document.getElementById('username').value.trim();
       const pass = document.getElementById('password').value;
       const btnLogin = document.getElementById('btn-login');
 
       btnLogin.innerText = "Memeriksa...";
       btnLogin.disabled = true;
 
-      let formData = new FormData();
-      formData.append('action', 'login');
-      formData.append('username', user);
-      formData.append('password', pass);
-
-      fetch(dXNlcg, { method: 'POST', body: formData })
-        .then(res => res.json())
+      postToServer({
+        action: 'login',
+        username: user,
+        password: pass
+      })
         .then(data => {
           if (data.result === 'success') {
             savedPassword = pass; 
@@ -221,14 +228,12 @@
         btn.innerText = "Menyimpan...";
         btn.disabled = true;
 
-        let formData = new FormData();
-        formData.append('action', 'addCash'); 
-        formData.append('password', savedPassword);
-        formData.append('nama', nama);
-        formData.append('terkumpul', nominal);
-
-        fetch(dXNlcg, { method: 'POST', body: formData })
-          .then(res => res.json())
+        postToServer({
+          action: 'addCash',
+          password: savedPassword,
+          nama: nama,
+          terkumpul: nominal
+        })
           .then(data => {
             if(data.result === 'success') {
               showToast("Setoran tunai berhasil dicatat! ✅");
@@ -238,7 +243,7 @@
               showCustomAlert("Gagal", data.message);
             }
           })
-          .catch(() => showCustomAlert("Gagal", "Terjadi kesalahan jaringan."))
+          .catch(error => showCustomAlert("Gagal", "Detail: " + error.message))
           .finally(() => {
             btn.innerText = "Simpan Data Tunai";
             btn.disabled = false;
@@ -250,12 +255,10 @@
       tabelBody.innerHTML = '<tr><td colspan="8" style="text-align:center;">Memuat data...</td></tr>';
       if (rekapTabelBody) rekapTabelBody.innerHTML = '<tr><td colspan="6" style="text-align:center;">Memuat rekap...</td></tr>';
 
-      let formData = new FormData();
-      formData.append('action', 'getAdminData');
-      formData.append('password', savedPassword);
-
-      fetch(dXNlcg, { method: 'POST', body: formData })
-        .then(res => res.json())
+      postToServer({
+        action: 'getAdminData',
+        password: savedPassword
+      })
         .then(response => {
           tabelBody.innerHTML = '';
           
@@ -302,8 +305,12 @@
             }
             renderTabelRekap(data);
           } else {
-             showCustomAlert("Sesi Habis", "Password tidak valid. Silakan muat ulang halaman.");
+            showCustomAlert("Sesi Habis", "Password tidak valid. Silakan muat ulang halaman.");
           }
+        })
+        .catch(error => {
+          tabelBody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#ef4444;">Gagal memuat data. Coba refresh.</td></tr>';
+          showCustomAlert("Koneksi Gagal", "Detail: " + error.message);
         });
     }
 
@@ -354,37 +361,35 @@
     function ubahStatus(nomorBaris, aksi) {
       let pesanKonfirmasi = aksi === 'acc' ? "Yakin ingin meng-ACC setoran ini?" : "Yakin ingin menolak setoran ini?";
       showCustomConfirm("Konfirmasi", pesanKonfirmasi, aksi === 'acc' ? 'primary' : 'danger', () => {
-        let formData = new FormData();
-        formData.append('action', aksi);
-        formData.append('baris', nomorBaris);
-        formData.append('password', savedPassword); 
-
-        fetch(dXNlcg, { method: 'POST', body: formData })
-          .then(res => res.json())
+        postToServer({
+          action: aksi,
+          baris: nomorBaris,
+          password: savedPassword
+        })
           .then(data => {
             if(data.result === 'success') {
               showToast("Status berhasil diperbarui!");
               loadAdminData(); 
             } else showCustomAlert("Gagal", data.message);
-          });
+          })
+          .catch(error => showCustomAlert("Gagal", "Detail: " + error.message));
       });
     }
 
     function hapusData(nomorBaris) {
       showCustomConfirm("Hapus Data? ⚠️", "Data setoran ini akan dihapus permanen.", "danger", () => {
-        let formData = new FormData();
-        formData.append('action', 'delete');
-        formData.append('baris', nomorBaris);
-        formData.append('password', savedPassword);
-
-        fetch(dXNlcg, { method: 'POST', body: formData })
-          .then(res => res.json())
+        postToServer({
+          action: 'delete',
+          baris: nomorBaris,
+          password: savedPassword
+        })
           .then(data => {
             if(data.result === 'success') {
               showToast("Data dihapus!");
               loadAdminData(); 
             } else showCustomAlert("Gagal", data.message);
-          });
+          })
+          .catch(error => showCustomAlert("Gagal", "Detail: " + error.message));
       });
     }
   </script>
