@@ -204,7 +204,7 @@
           }
         })
         .catch(error => {
-          showCustomAlert("Koneksi Gagal", "Terjadi gangguan jaringan.");
+          showCustomAlert("Koneksi Gagal", "Detail: " + error.message);
           btnLogin.innerText = "Masuk Panel Admin";
           btnLogin.disabled = false;
         });
