@@ -14,7 +14,7 @@ const progressText = document.getElementById('progress-text');
 const inputfile = document.getElementById('file-bukti');
 
 // Target Kelas (sesuaikan jika target per anak berubah)
-const targetBiaya = 15200000;
+const targetBiaya = 7800000;
 const MAX_BASE64_LENGTH = 2800000; // Batas ~2MB sesuai backend GAS
 
 // =========================================================================
